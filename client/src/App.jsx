@@ -1,4 +1,5 @@
 import { Link, Route, Routes } from 'react-router-dom';
+import SavedViewsPage from './pages/SavedViewsPage.jsx';
 
 function Home() {
   return <main className="shell">
@@ -15,5 +16,5 @@ function Home() {
 }
 
 export default function App() {
-  return <Routes><Route path="/" element={<Home />} /><Route path="*" element={<Home />} /></Routes>;
+  return <Routes><Route path="/" element={<Home />} /><Route path="/organizations/:organizationId/saved-views/:scope" element={<SavedViewsPage />} /><Route path="*" element={<Home />} /></Routes>;
 }
