@@ -5,9 +5,9 @@ import { createRequireAuth } from '../src/middleware/require-auth.js';
 
 const secret = 'test-only-secret-with-enough-entropy-123456';
 
-function invoke(middleware, authorization) {
+function invoke(middleware, authorization, reqExtras = {}) {
   return new Promise((resolve) => {
-    const req = { headers: authorization ? { authorization } : {} };
+    const req = { headers: authorization ? { authorization } : {}, ...reqExtras };
     const res = {
       statusCode: 200,
       body: null,
@@ -22,7 +22,26 @@ describe('shared JWT authentication contract', () => {
   it('rejects missing bearer tokens', async () => {
     const result = await invoke(createRequireAuth({ db: {}, getSecret: () => secret }));
     assert.equal(result.res.statusCode, 401);
-    assert.equal(result.res.body.code, 'UNAUTHENTICATED');
+    assert.deepEqual(result.res.body, {
+      success: false,
+      code: 'UNAUTHENTICATED',
+      message: 'Authentication required',
+    });
+  });
+
+  it('includes requestId in 401 error responses when present on request context', async () => {
+    const result = await invoke(
+      createRequireAuth({ db: {}, getSecret: () => secret }),
+      undefined,
+      { id: 'req-auth-1' }
+    );
+    assert.equal(result.res.statusCode, 401);
+    assert.deepEqual(result.res.body, {
+      success: false,
+      code: 'UNAUTHENTICATED',
+      message: 'Authentication required',
+      requestId: 'req-auth-1',
+    });
   });
 
   it('rejects an undersized signing secret as a server configuration error', async () => {

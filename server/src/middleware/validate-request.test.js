@@ -266,3 +266,17 @@ test('integrates with Express and validates real HTTP requests', async () => {
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('includes requestId in 400 validation error envelope when present', () => {
+  const { response, nextCalled } = executeMiddleware(
+    { body: z.object({ title: z.string().min(3) }) },
+    { id: 'req-val-1', body: { title: 'x' }, params: {}, query: {} }
+  );
+
+  assert.equal(nextCalled, false);
+  assert.equal(response.statusCode, 400);
+  assert.equal(response.body.success, false);
+  assert.equal(response.body.message, 'Validation failed');
+  assert.equal(response.body.requestId, 'req-val-1');
+  assert.equal(response.body.errors[0].field, 'body.title');
+});
