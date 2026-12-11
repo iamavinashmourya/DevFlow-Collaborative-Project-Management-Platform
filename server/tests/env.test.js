@@ -82,6 +82,36 @@ test('validateEnv accepts explicit valid configuration values and boundary ports
   assert.equal(maxPortResult.port, 65535);
 });
 
+test('validateEnv supports comma-separated CLIENT_URL origins and rejects malformed entries', () => {
+  const devMultiOrigin = validateEnv({
+    CLIENT_URL: 'http://localhost:5173, http://localhost:5174',
+    DATABASE_URL: LOCAL_DB_URL,
+    JWT_SECRET: VALID_SECRET,
+  });
+  assert.equal(devMultiOrigin.clientUrl, 'http://localhost:5173, http://localhost:5174');
+
+  assert.throws(
+    () =>
+      validateEnv({
+        CLIENT_URL: 'http://localhost:5173,',
+        DATABASE_URL: LOCAL_DB_URL,
+        JWT_SECRET: VALID_SECRET,
+      }),
+    /CLIENT_URL: must be a valid http:\/\/ or https:\/\/ URL/
+  );
+
+  assert.throws(
+    () =>
+      validateEnv({
+        NODE_ENV: 'production',
+        CLIENT_URL: 'https://app.devflow.example.com,http://localhost:5174',
+        DATABASE_URL: VALID_DB_URL,
+        JWT_SECRET: VALID_SECRET,
+      }),
+    /CLIENT_URL: must not point to localhost or a loopback address in production/
+  );
+});
+
 test('validateEnv fails fast when required variables are missing or whitespace-only', () => {
   assert.throws(
     () => validateEnv({}),

@@ -2,9 +2,9 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth } from '../middleware/require-auth.js';
 import { validateRequest } from '../middleware/validate-request.js';
-import { createDeleteTaskController } from '../controllers/task.controller.js';
 import { sendError } from '../utils/api-response.js';
 import {
+  createCreateTaskController,
   createDeleteTaskController,
   createListProjectTasksController,
   createTaskController,
@@ -19,9 +19,29 @@ const uuid = z.string().uuid();
 const paramsSchema = z.object({ taskId: uuid, projectId: uuid.optional() });
 const querySchema = z.object({ organizationId: uuid.optional() });
 const projectParamsSchema = z.object({ projectId: uuid }).strict();
+const taskSortFields = ['createdAt', 'updatedAt', 'dueDate', 'priority', 'title', 'status'];
 const paginationQuerySchema = z.object({
   page: z.string().optional(),
   limit: z.string().optional(),
+  sortBy: z.enum(taskSortFields).default('dueDate'),
+  sortOrder: z.enum(['asc', 'desc']).default('asc'),
+  status: z.string().optional().transform((value, context) => {
+    if (value === undefined) return [];
+    const statuses = value.split(',').map((status) => status.trim());
+    if (statuses.some((status) => status.length === 0)) {
+      context.addIssue({ code: z.ZodIssueCode.custom, message: 'Status values must be non-empty' });
+      return z.NEVER;
+    }
+    const parsed = z.array(z.enum(TASK_STATUSES)).min(1).safeParse([...new Set(statuses)]);
+    if (!parsed.success) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Status must be one of: ${TASK_STATUSES.join(', ')}`,
+      });
+      return z.NEVER;
+    }
+    return parsed.data;
+  }),
 }).strict();
 
 function validateOrganizationHeader(req, res, next) {
@@ -45,7 +65,6 @@ function validateOrganizationHeader(req, res, next) {
  * Project task reads are enabled only when a projectId route param is present.
  * Existing task status, assignment, delete and comment endpoints remain intact.
  */
-export function createTaskRouter(service, { auth = requireAuth } = {}) {
 export function createTaskRouter(optionsOrService = {}, options = {}) {
   const isCustomOptions = optionsOrService &&
     (typeof optionsOrService.requireAuth === 'function' ||
@@ -56,7 +75,7 @@ export function createTaskRouter(optionsOrService = {}, options = {}) {
     : (Object.keys(optionsOrService ?? {}).length ? optionsOrService : undefined);
   const auth = isCustomOptions
     ? optionsOrService.requireAuth ?? requireAuth
-    : options.authenticate ?? requireAuth;
+    : options.auth ?? options.authenticate ?? requireAuth;
 
   const statusController = isCustomOptions && optionsOrService.controller
     ? optionsOrService.controller
@@ -77,17 +96,32 @@ export function createTaskRouter(optionsOrService = {}, options = {}) {
     listComments: (args) => service.listComments(args),
   } : undefined;
   const commentController = createCommentController(commentService);
+  const createController = createCreateTaskController(
+    service?.createTask ? { createTask: (args) => service.createTask(args) } : undefined,
+  );
+  const createTaskBodySchema = z.object({
+    title: z.string().trim().min(1).max(200),
+    description: z.string().trim().max(2000).nullable().optional(),
+    priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).optional(),
+    dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'dueDate must be YYYY-MM-DD').nullable().optional(),
+    assigneeId: uuid.nullable().optional(),
+  }).strict();
   const statusBodySchema = z.object({ status: z.enum(TASK_STATUSES) }).strict();
 
-  router.delete(
-    '/:taskId',
-    auth,
   router.get(
     '/',
     (req, _res, next) => (req.params.projectId ? next() : next('route')),
     auth,
     validateRequest({ params: projectParamsSchema, query: paginationQuerySchema }),
     listController,
+  );
+
+  router.post(
+    '/',
+    (req, _res, next) => (req.params.projectId ? next() : next('route')),
+    auth,
+    validateRequest({ params: projectParamsSchema, body: createTaskBodySchema }),
+    createController,
   );
 
   router.patch('/:taskId/status', auth,
@@ -98,9 +132,10 @@ export function createTaskRouter(optionsOrService = {}, options = {}) {
     validateRequest({ params: paramsSchema, body: taskAssignmentBodySchema }),
     assignmentController);
 
-  router.delete('/:taskId', auth,
-    validateRequest({ params: paramsSchema, query: querySchema }),
+  router.delete('/:taskId',
     validateOrganizationHeader,
+    auth,
+    validateRequest({ params: paramsSchema, query: querySchema }),
     deleteController);
 
   router.post('/:taskId/comments', auth, validateRequest({

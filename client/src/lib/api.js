@@ -11,13 +11,14 @@ export function resolveApiBaseUrl(value) {
 export const API_BASE_URL = resolveApiBaseUrl(import.meta.env?.VITE_API_URL);
 
 export class ApiError extends Error {
-  constructor(message, { status = 0, code, details, errors, cause } = {}) {
+  constructor(message, { status = 0, code, details, errors, cause, sessionExpired = false } = {}) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.details = details;
     this.errors = errors;
+    this.sessionExpired = sessionExpired;
     if (cause) this.cause = cause;
   }
 }
@@ -68,11 +69,16 @@ export async function apiRequest(path, {
   }
 
   if (!response.ok) {
+    // The stored session was rejected (expired, revoked or deactivated): sign out
+    // so the stale token is not sent again, and let the UI send the user to sign in.
+    const sessionExpired = response.status === 401 && token === undefined && Boolean(authToken);
+    if (sessionExpired) clearAccessToken();
     throw new ApiError(payload?.message || `Request failed with status ${response.status}.`, {
       status: response.status,
       code: payload?.code,
       details: payload?.details,
       errors: payload?.errors,
+      sessionExpired,
     });
   }
 

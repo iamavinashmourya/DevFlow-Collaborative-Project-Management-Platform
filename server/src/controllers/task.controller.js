@@ -1,4 +1,4 @@
-import { deleteTask, listProjectTasks } from '../services/task.service.js';
+import { createTask, deleteTask, listProjectTasks } from '../services/task.service.js';
 import { changeTaskStatus } from '../services/task-status.service.js';
 import { sendSuccess } from '../utils/api-response.js';
 import { createPaginatedResult, parsePagination } from '../utils/pagination.js';
@@ -8,19 +8,41 @@ export function createListProjectTasksController(
 ) {
   return async function listProjectTasksHandler(req, res, next) {
     try {
-      const { page, limit, skip, take } = parsePagination(
-        req.validated?.query ?? req.query,
-        { defaultLimit: 100, maxLimit: 100 },
-      );
+      const query = req.validated?.query ?? req.query;
+      const { page, limit, skip, take } = parsePagination(query, { defaultLimit: 100, maxLimit: 100 });
       const result = await service.listProjectTasks({
         projectId: req.validated?.params?.projectId ?? req.params.projectId,
         userId: req.user.id,
         skip,
         take,
+        statuses: Array.isArray(query.status) ? query.status : [],
+        sortBy: query.sortBy ?? 'dueDate',
+        sortOrder: query.sortOrder ?? 'asc',
       });
       return sendSuccess(res, {
         message: 'Project tasks fetched successfully',
         data: createPaginatedResult(result.items, { page, limit, total: result.total }),
+      });
+    } catch (error) {
+      return next(error);
+    }
+  };
+}
+
+export function createCreateTaskController(
+  service = { createTask: (...args) => createTask(...args) },
+) {
+  return async function createTaskHandler(req, res, next) {
+    try {
+      const task = await service.createTask({
+        projectId: req.validated?.params?.projectId ?? req.params.projectId,
+        userId: req.user.id,
+        ...req.validated.body,
+      });
+      return sendSuccess(res, {
+        statusCode: 201,
+        message: 'Task created successfully',
+        data: { task },
       });
     } catch (error) {
       return next(error);

@@ -11,7 +11,7 @@ export default function ProjectBoardPage() {
   return (
     <AppLayout projectId={projectId} workspaceName={state.project?.organization.name}>
       {state.status === 'success'
-        ? <ProjectBoard project={state.project} />
+        ? <ProjectBoard project={state.project} onRefresh={state.retry} />
         : <ProjectLoadState status={state.status} onRetry={state.retry} error={state.error} resource="board" />}
     </AppLayout>
   );

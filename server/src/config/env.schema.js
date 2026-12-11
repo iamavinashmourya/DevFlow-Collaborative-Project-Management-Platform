@@ -45,6 +45,12 @@ function isValidHttpUrl(value) {
   }
 }
 
+/** Parse one or more comma-separated frontend origins into trimmed values. */
+export function parseClientOrigins(value) {
+  if (typeof value !== 'string') return [];
+  return value.split(',').map((origin) => origin.trim());
+}
+
 function parsePostgresUrl(value) {
   try {
     const parsed = new URL(value);
@@ -260,14 +266,15 @@ export function validateEnv(rawEnv = process.env) {
           }
           return;
         }
-        if (!isValidHttpUrl(val)) {
+        const origins = parseClientOrigins(val);
+        if (origins.some((origin) => !isValidHttpUrl(origin))) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             message: 'must be a valid http:// or https:// URL',
           });
           return;
         }
-        if (isProduction && isLocalHostname(new URL(val).hostname)) {
+        if (isProduction && origins.some((origin) => isLocalHostname(new URL(origin).hostname))) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             message: 'must not point to localhost or a loopback address in production',

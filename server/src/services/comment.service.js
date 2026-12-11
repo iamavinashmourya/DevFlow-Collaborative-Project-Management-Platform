@@ -41,7 +41,19 @@ function formatComment(comment) { return comment.deletedAt ? { ...comment, conte
 export async function createComment({ taskId, projectId, actorId, content }, db = defaultPrisma) {
   return db.$transaction(async (tx) => {
     const { task } = await getAuthorizedTask(tx, { taskId, projectId, actorId });
-    return tx.comment.create({ data: { taskId: task.id, authorId: actorId, content }, select: selectComment() });
+    const created = await tx.comment.create({ data: { taskId: task.id, authorId: actorId, content }, select: selectComment() });
+    if (tx.auditLog?.create) {
+      await tx.auditLog.create({
+        data: {
+          organizationId: task.project.organizationId,
+          actorId,
+          action: 'COMMENT_ADDED',
+          entityType: 'TASK',
+          entityId: task.id,
+        },
+      });
+    }
+    return created;
   });
 }
 export async function listComments({ taskId, projectId, actorId, skip, take }, db = defaultPrisma) {

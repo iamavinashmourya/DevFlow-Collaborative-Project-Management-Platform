@@ -93,3 +93,37 @@ it('preserves FormData bodies and lets the browser set the multipart boundary', 
   expect(init.headers).not.toHaveProperty('Content-Type');
   expect(init.headers.Authorization).toBe('Bearer token-1');
 });
+
+describe('session expiry', () => {
+  it('logs out when the server rejects the stored token (401)', async () => {
+    window.localStorage.setItem('devflow_token', 'stale-token');
+    const fetchImpl = vi.fn(async () => jsonResponse(
+      { success: false, code: 'UNAUTHENTICATED', message: 'Invalid or expired authentication token' },
+      { ok: false, status: 401 }
+    ));
+
+    const error = await apiRequest('/projects', { fetchImpl }).catch((e) => e);
+
+    expect(fetchImpl.mock.calls[0][1].headers.Authorization).toBe('Bearer stale-token');
+    expect(error).toMatchObject({ status: 401, code: 'UNAUTHENTICATED', sessionExpired: true });
+    expect(window.localStorage.getItem('devflow_token')).toBeNull();
+  });
+
+  it('keeps the session for a 401 on a request that did not use it', async () => {
+    window.localStorage.setItem('devflow_token', 'good-token');
+    const fetchImpl = vi.fn(async () => jsonResponse({ success: false, message: 'Invalid email or password' }, { ok: false, status: 401 }));
+
+    const error = await apiRequest('/auth/login', { method: 'POST', body: {}, token: null, fetchImpl }).catch((e) => e);
+
+    expect(fetchImpl.mock.calls[0][1].headers).not.toHaveProperty('Authorization');
+    expect(error).toMatchObject({ status: 401, sessionExpired: false });
+    expect(window.localStorage.getItem('devflow_token')).toBe('good-token');
+  });
+
+  it('does not log out on other errors', async () => {
+    window.localStorage.setItem('devflow_token', 'good-token');
+    const fetchImpl = vi.fn(async () => jsonResponse({ success: false, message: 'Forbidden' }, { ok: false, status: 403 }));
+    await apiRequest('/projects', { fetchImpl }).catch(() => {});
+    expect(window.localStorage.getItem('devflow_token')).toBe('good-token');
+  });
+});

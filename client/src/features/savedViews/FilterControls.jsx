@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { schemas, validateFilters } from './filters.js';
+import './savedViews.css';
 
 export default function FilterControls({ scope, filters, onApply, invalid = [] }) {
   // The parent keys this component by the canonical URL so back/forward resets draft inputs.

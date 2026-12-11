@@ -70,7 +70,7 @@ export default function SavedViewsPanel({ scope, filters, onApply, api, onSessio
         <h2 id={titleId}>Saved views</h2>
         <button type="button" onClick={() => begin('create')} disabled={disabled || !validCurrent}>Save current filters</button>
       </header>
-      {!api && <p role="status">Saved views require an authenticated organization and the shared API client.</p>}
+      {!api && <p role="status">Saved-view persistence is unavailable until backend issue #148 is integrated. This is a non-production prototype.</p>}
       {store.loading && <p role="status">Loading saved views…</p>}
       {(store.error || localError) && <p role="alert" className="sv-error">{localError || store.error}</p>}
       {store.error && <button type="button" onClick={() => { setAction(null); store.reload(); }} disabled={store.busy || store.loading}>Reload saved views</button>}
@@ -97,11 +97,11 @@ export default function SavedViewsPanel({ scope, filters, onApply, api, onSessio
                 <span className={'sv-visibility sv-' + view.visibility.toLowerCase()}><span aria-hidden="true">{view.visibility === 'PRIVATE' ? '🔒' : '👥'}</span> {view.visibility === 'PRIVATE' ? 'Private' : 'Shared'}</span>
               </div>
               <div className="sv-actions">
-                {view.permissions?.canUpdate !== false && <>
+                {view.permissions?.canUpdate === true && <>
                   <button type="button" aria-label={'Rename ' + view.name} disabled={disabled} onClick={() => begin('rename', view)}>Rename</button>
                   <button type="button" aria-label={'Update filters for ' + view.name} disabled={disabled || !validCurrent} onClick={() => begin('update', view)}>Update filters</button>
                 </>}
-                {view.permissions?.canDelete !== false && <button type="button" aria-label={'Delete ' + view.name} disabled={disabled} onClick={() => begin('delete', view)}>Delete</button>}
+                {view.permissions?.canDelete === true && <button type="button" aria-label={'Delete ' + view.name} disabled={disabled} onClick={() => begin('delete', view)}>Delete</button>}
               </div>
             </li>
           );

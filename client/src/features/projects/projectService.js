@@ -6,12 +6,35 @@ export const TASK_STATUSES = [
   { id: 'done', label: 'Done' }
 ];
 
-const taskStatusLabels = new Set(TASK_STATUSES.map(({ label }) => label));
+const EXTRA_TASK_STATUSES = [
+  { id: 'in-review', label: 'In review' },
+  { id: 'blocked', label: 'Blocked' }
+];
+
+export const API_TASK_STATUS_OPTIONS = [
+  { value: 'TODO', label: 'To do' },
+  { value: 'IN_PROGRESS', label: 'In progress' },
+  { value: 'IN_REVIEW', label: 'In review' },
+  { value: 'BLOCKED', label: 'Blocked' },
+  { value: 'DONE', label: 'Done' }
+];
+
+export const ALLOWED_STATUS_TRANSITIONS = {
+  TODO: ['IN_PROGRESS', 'BLOCKED'],
+  IN_PROGRESS: ['TODO', 'IN_REVIEW', 'BLOCKED', 'DONE'],
+  IN_REVIEW: ['IN_PROGRESS', 'BLOCKED', 'DONE'],
+  BLOCKED: ['TODO', 'IN_PROGRESS'],
+  DONE: ['IN_PROGRESS', 'IN_REVIEW']
+};
+
+const taskStatusLabels = new Set([...TASK_STATUSES, ...EXTRA_TASK_STATUSES].map(({ label }) => label));
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 const API_TASK_STATUSES = new Map([
   ['TODO', 'To do'],
   ['IN_PROGRESS', 'In progress'],
-  ['DONE', 'Done']
+  ['IN_REVIEW', 'In review'],
+  ['DONE', 'Done'],
+  ['BLOCKED', 'Blocked']
 ]);
 
 function assertDateOnly(value, label) {
@@ -145,10 +168,14 @@ function mapApiTask(task) {
   return {
     id: task.id,
     title: task.title,
+    description: typeof task.description === 'string' ? task.description : '',
     status,
+    apiStatus: task.status,
     priority: task.priority ? formatApiEnum(task.priority, `Task "${task.id}" priority`) : null,
     dueDate: toDateOnly(task.dueDate, `Task "${task.id}" due date`),
     assignee,
+    assigneeId: task.assigneeId ?? task.assignee?.id ?? null,
+    creatorId: task.creatorId ?? null,
     initials: assignee ? getInitials(assignee) : null
   };
 }
@@ -193,12 +220,17 @@ export async function getProjectById(projectId, { signal } = {}) {
 
 export function getTaskStats(tasks, now = new Date()) {
   const safeTasks = Array.isArray(tasks) ? tasks : [];
-  const statusCounts = Object.fromEntries(TASK_STATUSES.map(({ id }) => [id, 0]));
+  const statusCounts = Object.fromEntries(API_TASK_STATUS_OPTIONS.map(({ value }) => [
+    value.toLowerCase().replace(/_/g, '-'),
+    0
+  ]));
 
   let overdue = 0;
   for (const task of safeTasks) {
-    const status = TASK_STATUSES.find(({ label }) => label === task.status);
-    if (status) statusCounts[status.id] += 1;
+    const apiStatus = task.apiStatus
+      || API_TASK_STATUS_OPTIONS.find(({ label }) => label === task.status)?.value;
+    const statusKey = apiStatus?.toLowerCase().replace(/_/g, '-');
+    if (statusKey && statusKey in statusCounts) statusCounts[statusKey] += 1;
     if (isTaskOverdue(task, now)) overdue += 1;
   }
 
@@ -234,11 +266,54 @@ export function getMilestoneStats(milestone, tasks) {
 
 export function getBoardColumns(tasks) {
   const safeTasks = Array.isArray(tasks) ? tasks : [];
-  return TASK_STATUSES.map(({ id, label }) => ({
-    id,
+  return API_TASK_STATUS_OPTIONS.map(({ value, label }) => ({
+    id: value,
     label,
-    tasks: safeTasks.filter((task) => task.status === label)
+    tasks: safeTasks.filter((task) => (
+      (task.apiStatus || API_TASK_STATUS_OPTIONS.find((option) => option.label === task.status)?.value) === value
+    ))
   }));
+}
+
+export async function createProjectTask(projectId, body) {
+  const response = await apiRequest(`/projects/${encodeURIComponent(projectId)}/tasks`, {
+    method: 'POST',
+    body
+  });
+  return response?.data?.task ?? null;
+}
+
+export async function updateTaskStatus(taskId, status) {
+  const response = await apiRequest(`/tasks/${encodeURIComponent(taskId)}/status`, {
+    method: 'PATCH',
+    body: { status }
+  });
+  return response?.data?.task ?? null;
+}
+
+export async function assignTaskMember(taskId, assigneeId) {
+  const response = await apiRequest(`/tasks/${encodeURIComponent(taskId)}/assignee`, {
+    method: 'PATCH',
+    body: { assigneeId: assigneeId || null }
+  });
+  return response?.data ?? null;
+}
+
+export async function deleteProjectTask(taskId) {
+  const response = await apiRequest(`/tasks/${encodeURIComponent(taskId)}`, {
+    method: 'DELETE'
+  });
+  return response?.data ?? null;
+}
+
+export async function getOrganizationMembers(organizationId) {
+  const response = await apiRequest(`/organizations/${encodeURIComponent(organizationId)}/members`);
+  return Array.isArray(response?.data?.items) ? response.data.items : [];
+}
+
+export async function getCurrentUser() {
+  const response = await apiRequest('/auth/me');
+  return response?.data?.user ?? null;
 }
 
 export function isTaskOverdue(task, now = new Date()) {

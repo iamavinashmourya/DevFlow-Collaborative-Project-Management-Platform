@@ -1,12 +1,25 @@
-// Keep the provisional transport contract in one adapter. The request function
-// is injected from the shared API client (PR #103); no alternate auth or fetch.
-export function createSavedViewsApi(request, { organizationId, scope, token }) {
-  if (typeof request !== 'function' || !organizationId || !token) {
-    throw new Error('A shared API client and authenticated organization are required.');
+import { apiRequest, ApiError } from '../../lib/api.js';
+
+// PROTOTYPE CONTRACT ONLY. Not called by any application route until #148
+// lands and its endpoint, permissions and version/precondition contract agree.
+// The shared client owns the /api/v1 prefix, authentication and session expiry.
+export function createSavedViewsApi({ organizationId, scope }, request = apiRequest) {
+  if (!organizationId || !['TASK', 'PROJECT'].includes(scope)) {
+    throw new Error('A valid organization and view scope are required.');
   }
-  const base = '/api/v1/organizations/' + encodeURIComponent(organizationId) + '/saved-views';
+  const base = '/organizations/' + encodeURIComponent(organizationId) + '/saved-views';
   const item = id => base + '/' + encodeURIComponent(id);
-  const send = (path, method, signal, body) => request(path, { method, token, signal, body });
+
+  async function send(path, method, signal, body) {
+    const response = await request(path, { method, signal, body });
+    if (response?.success !== true) {
+      throw new ApiError('The saved-view API returned an unexpected response.', {
+        code: response?.code,
+      });
+    }
+    return response.data;
+  }
+
   return {
     async list(signal) {
       const data = await send(base + '?type=' + encodeURIComponent(scope), 'GET', signal);
@@ -28,7 +41,7 @@ export function errorMessage(error) {
   if (error?.status === 401) return 'Your session has expired. Sign in again.';
   if (error?.status === 403) return 'You do not have permission to perform this action.';
   if (error?.status === 404) return 'This saved view or endpoint is unavailable. Refresh and try again.';
-  if (error?.status === 409) return 'This view has changed. Refresh and try again.';
+  if (error?.status === 409 || error?.status === 412) return 'This view has changed. Refresh and try again.';
   if (error?.status === 429) return 'Too many requests. Try again shortly.';
   if (error?.status === 400 || error?.status === 422) return 'The server rejected the view. Check the name and filters.';
   return 'Unable to complete the saved-view request. Try again.';

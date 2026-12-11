@@ -22,6 +22,12 @@ describe('saved-view filter codec', () => {
   it('reports malformed and duplicate URL values', () => {
     expect(readFilters('TASK', new URLSearchParams('status=OLD&priority=HIGH&priority=LOW')).valid).toBe(false);
   });
+  it('uses the canonical task statuses and priorities', () => {
+    expect(validateFilters('TASK', { status: 'IN_REVIEW', priority: 'URGENT' }).valid).toBe(true);
+    expect(validateFilters('TASK', { status: 'BLOCKED' }).valid).toBe(true);
+    expect(validateFilters('TASK', { status: 'REVIEW' }).valid).toBe(false);
+    expect(validateFilters('PROJECT', { status: 'ON_HOLD' }).valid).toBe(true);
+  });
   it('compares filter objects independently of key order', () => {
     expect(sameFilters({ priority: 'HIGH', status: 'TODO' }, { status: 'TODO', priority: 'HIGH' })).toBe(true);
     expect(sameFilters({}, { status: 'TODO' })).toBe(false);

@@ -1,7 +1,8 @@
 import {Router} from 'express';
 import rateLimit from 'express-rate-limit';
 import {z} from 'zod';
-import {login,register} from '../controllers/auth.controller.js';
+import {login,me,register} from '../controllers/auth.controller.js';
+import {requireAuth} from '../middleware/require-auth.js';
 import {validateRequest} from '../middleware/validate-request.js';
 const router=Router();
 const limiter=rateLimit({windowMs:15*60*1000,limit:20,standardHeaders:'draft-7',legacyHeaders:false});
@@ -10,4 +11,5 @@ const registerSchema={body:z.object({name:z.string().trim().min(2).max(100),emai
 const loginSchema={body:z.object({email:z.string().trim().email().max(254).transform(v=>v.toLowerCase()),password:z.string().min(1).max(72)}).strict()};
 router.post('/register',limiter,validateRequest(registerSchema),register);
 router.post('/login',limiter,validateRequest(loginSchema),login);
+router.get('/me',requireAuth,me);
 export default router;

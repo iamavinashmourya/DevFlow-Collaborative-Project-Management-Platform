@@ -103,3 +103,16 @@ test('organization member removal route is mounted and requires authentication',
   assert.equal(response.status, 401);
   assert.equal(body.code, 'UNAUTHENTICATED');
 });
+
+
+test('password change endpoint requires the shared authentication middleware', async () => {
+  const response = await fetch(`${baseUrl}/api/v1/auth/password`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ currentPassword: 'old-password', newPassword: 'a-new-password-123' }),
+  });
+  const body = await response.json();
+  assert.equal(response.status, 401);
+  assert.equal(body.success, false);
+  assert.equal(body.code, 'UNAUTHENTICATED');
+});

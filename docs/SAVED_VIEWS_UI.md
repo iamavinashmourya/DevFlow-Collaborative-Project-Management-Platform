@@ -1,34 +1,32 @@
-# Saved views UI — issue #179 (draft integration)
+# Saved views UI — issue #179 (non-production draft)
 
-Reusable React components live in `client/src/features/savedViews`. The filter codec validates saved filters atomically; the URL is the canonical filter state. Applying a view replaces the active scope's filter keys, keeps unrelated query parameters, resets pagination, and supports browser history. The saved views list comes from the API, never localStorage.
+## Review resolution and scope
 
-## Integration status
+This revision preserves the latest upstream application routes, providers, authentication and test configuration. The temporary saved-views route is registered inside the existing ErrorBoundary route tree; the unconditional early return has been removed. The prototype explicitly disables all saved-view requests until issue [#148](https://github.com/rajan9test/DevFlow-Collaborative-Project-Management-Platform/issues/148) is implemented and its contract is confirmed. Do not merge this as a completed saved-view feature.
 
-The fork main at implementation time contains only the landing page and health API. Upstream issue [#148](https://github.com/rajan9test/DevFlow-Collaborative-Project-Management-Platform/issues/148) has no merged saved-view API or published contract. PRs #103 (shared API client/session), #116 (shell), #117 (projects), #93 (board), #189 (organization switcher) and #121 (feedback) were open. The integration route `/organizations/:organizationId/saved-views/tasks` (or `projects`) uses the existing shell and shows the filter controls; CRUD is unavailable until authenticated shared API support is present. It does not display task/project results because those pages are not yet integrated. Do not interpret this draft as a completed end-to-end implementation.
+Manual URL-backed filters now affect the actual project listing and project board. Both existing data loaders already retrieve all authorized pages before display; filtering the complete loaded collections avoids filtering a single paginated page. Existing board mutations continue to use their unfiltered underlying task state. Invalid URL filters fail closed until corrected or cleared. The prototype route `/organizations/:organizationId/saved-views/tasks` (or `projects`) displays filter controls and explicitly disabled persistence. It makes no saved-view network requests.
 
-The optional shared client/session bridge in SavedViewsPage is temporary; replace it with the real host page's authentication and organization context after the related PRs merge. No token is parsed or stored by the saved-view feature; backend permissions are authoritative.
+## Contract dependency
 
-## Proposed contract — not yet approved
+The existing shared client is `client/src/lib/api.js`. It supplies the /api/v1 prefix, reads the shared session and clears a rejected token; the adapter uses relative paths, validates the response envelope, and never passes a token. The adapter is deliberately unwired from the runtime until the backend lands. No additional authentication mechanism, storage, server migration or duplicate API client has been introduced.
 
-- GET /api/v1/organizations/:organizationId/saved-views?type=TASK|PROJECT — shared client unwraps data containing { views: [...] }
-- POST same collection — { name, visibility, type, filters }
-- PATCH collection/:id — { name } or { filters }
-- DELETE collection/:id — shared success envelope expected (confirm 204 handling with shared client)
-- View fields: id, name, type, visibility (PRIVATE or SHARED), filters; optional backend permission flags permissions.canUpdate and permissions.canDelete. Explicit false disables the corresponding action; missing metadata is not treated as authorization. The server must enforce every operation.
-- TASK provisional fields: status (TODO, IN_PROGRESS, REVIEW, DONE), priority (LOW, MEDIUM, HIGH), assigneeId and projectId (UUID).
-- PROJECT provisional fields: status (ACTIVE, COMPLETED, ARCHIVED), search (nonblank, max 100 chars).
-- Confirm fields, values, URL path, response envelopes, organization scope, visibility, name limits and capabilities with #148. Unknown or invalid saved filters leave existing active filters intact. Deleted resource references must be checked by the real task/project data API.
+Canonical task statuses: TODO, IN_PROGRESS, IN_REVIEW, BLOCKED, DONE. Priorities: LOW, MEDIUM, HIGH, URGENT. Project statuses: ACTIVE, COMPLETED, ARCHIVED, ON_HOLD. These are aligned with existing task/project code, not proof of the saved-view backend allowlist. Assignee/project UUID filters and project search remain proposed.
 
-## Host page integration
+The test-only proposed contract uses organization-scoped /saved-views routes, PRIVATE/SHARED visibility and { success, data: { views } } list envelopes. Mutation actions require explicit server permission flags, with absent flags treated as denied. The final schema, API paths, visibility/ownership rules, capabilities, mutation envelopes, version/ETag conflict semantics, and tenant-scoped persistence must be agreed with #148. No optimistic concurrency guarantee is claimed; 409/412 handling is prepared but actual version preconditions are not implemented until the backend contract is known.
 
-Use useUrlFilters(scope) in the actual page; pass its filters and applyFilters to SavedViewsPanel and use the same validated filters to query results from the existing paginated task/project API. Do not filter only the visible page of paginated data. Key the panel by authenticated session, organization and scope, and memoize the injected API adapter. On 401 invoke the host session-expiry behavior; on 403 keep existing views. Mutation success triggers a fresh list; if that refresh fails, the UI shows a retry instead of fabricated data.
+## Remaining work before merge
 
-## Verification
+- Merge #148 with persistent storage, authorization, validation and tests.
+- Replace provisional adapter with the confirmed contract, including version preconditions, and wire SavedViewsPanel into real task/project pages with authenticated organization context.
+- Add contract-backed integration tests for real CRUD, authorization, tenant isolation and persistence. Existing tests use mocked transport only.
+- Run client tests, build, lint and CI/Code Quality; workflow approval is required by upstream. Manual responsive and keyboard verification is still pending.
 
 ```sh
 npm install
 npm test -w client
 npm run build -w client
+npm run lint
+npm run format:check
 ```
 
-Vitest and Testing Library versions align with PR #103; coordinate package changes and the single shared configuration rather than adding another test setup. Tests use a test-only in-memory API fixture, not live persistence. Verify real CRUD, authorization, refresh, cross-organization isolation, desktop/mobile and keyboard interactions after dependency integration. Review and reconcile the small App.jsx route addition with #116/#117/#93 and reuse shared feedback from #121 when available. No server, migration, global stylesheet or existing landing content changed.
+Tests added for canonical enums, existing route preservation, disabled preview, shared client/session and real host-page URL filtering. The full application and backend are not replaced.

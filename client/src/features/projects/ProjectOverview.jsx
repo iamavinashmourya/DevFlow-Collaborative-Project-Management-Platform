@@ -1,12 +1,16 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import TaskDetailDrawer from '../tasks/TaskDetailDrawer.jsx';
 import MilestoneList from './MilestoneList.jsx';
 import ProjectStats from './ProjectStats.jsx';
 import TaskSummary from './TaskSummary.jsx';
 import { formatProjectDate, getTaskStats, getUpcomingTasks, isTaskOverdue } from './projectService.js';
 
-export default function ProjectOverview({ project }) {
+export default function ProjectOverview({ project, onRefresh }) {
   const stats = getTaskStats(project.tasks);
   const openTasks = getUpcomingTasks(project.tasks);
+  const [selectedTaskId, setSelectedTaskId] = useState(null);
+  const selectedTask = project.tasks.find((task) => task.id === selectedTaskId) || null;
 
   return (
     <div className="project-page">
@@ -25,9 +29,14 @@ export default function ProjectOverview({ project }) {
           </div>
           <p className="project-description">{project.description || 'No description has been added for this project yet.'}</p>
         </div>
-        <Link className="primary board-button" to={`/projects/${project.id}/board`}>
-          Open project board <span aria-hidden="true">→</span>
-        </Link>
+        <div className="project-heading-actions">
+          <Link className="secondary" to={`/projects/${project.id}/import`}>
+            Import tasks
+          </Link>
+          <Link className="primary board-button" to={`/projects/${project.id}/board`}>
+            Open project board <span aria-hidden="true">→</span>
+          </Link>
+        </div>
       </section>
 
       <ProjectStats stats={stats} />
@@ -67,26 +76,41 @@ export default function ProjectOverview({ project }) {
               const overdue = isTaskOverdue(task);
               return (
                 <li key={task.id}>
-                  <span className={`task-dot task-dot-${task.status.toLowerCase().replace(' ', '-')}`} aria-hidden="true" />
-                  <span className="upcoming-task-title">{task.title}</span>
-                  <span className={`priority-label priority-${(task.priority || 'unspecified').toLowerCase()}`}>
-                    {task.priority || 'Unspecified'}
-                  </span>
-                  <span className="upcoming-assignee">
-                    {task.initials && <span className="assignee-avatar" aria-hidden="true">{task.initials}</span>}
-                    {task.assignee || 'Unassigned'}
-                  </span>
-                  {task.dueDate ? (
-                    <time className={`upcoming-date${overdue ? ' overdue-date' : ''}`} dateTime={task.dueDate}>
-                      {overdue ? 'Overdue · ' : ''}{formatProjectDate(task.dueDate)}
-                    </time>
-                  ) : <span className="upcoming-date">No due date</span>}
+                  <button
+                    type="button"
+                    className="upcoming-task-trigger"
+                    onClick={() => setSelectedTaskId(task.id)}
+                  >
+                    <span className={`task-dot task-dot-${task.status.toLowerCase().replace(' ', '-')}`} aria-hidden="true" />
+                    <span className="upcoming-task-title">{task.title}</span>
+                    <span className={`priority-label priority-${(task.priority || 'unspecified').toLowerCase()}`}>
+                      {task.priority || 'Unspecified'}
+                    </span>
+                    <span className="upcoming-assignee">
+                      {task.initials && <span className="assignee-avatar" aria-hidden="true">{task.initials}</span>}
+                      {task.assignee || 'Unassigned'}
+                    </span>
+                    {task.dueDate ? (
+                      <time className={`upcoming-date${overdue ? ' overdue-date' : ''}`} dateTime={task.dueDate}>
+                        {overdue ? 'Overdue · ' : ''}{formatProjectDate(task.dueDate)}
+                      </time>
+                    ) : <span className="upcoming-date">No due date</span>}
+                  </button>
                 </li>
               );
             })}
           </ul>
         )}
       </section>
+
+      {selectedTask && (
+        <TaskDetailDrawer
+          project={project}
+          task={selectedTask}
+          onClose={() => setSelectedTaskId(null)}
+          onTaskChanged={onRefresh}
+        />
+      )}
     </div>
   );
 }

@@ -9,7 +9,12 @@ export default function TaskImportPage() {
     <main className="shell import-shell">
       <nav className="nav">
         <Link className="brand" to="/">◈ DevFlow</Link>
-        <Link className="nav-note nav-link" to="/">Back to home</Link>
+        <div className="nav-actions">
+          {projectId && (
+            <Link className="nav-note nav-link" to={`/projects/${projectId}`}>Back to project</Link>
+          )}
+          <Link className="nav-note nav-link" to="/">Back to home</Link>
+        </div>
       </nav>
 
       <header className="import-hero">

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link, useInRouterContext } from 'react-router-dom';
 import { commitTaskImport, previewTaskImport } from './api.js';
 import ColumnMapping from './ColumnMapping.jsx';
 import ErrorAlert from './ErrorAlert.jsx';
@@ -42,6 +43,7 @@ function createInitialState() {
 }
 
 export default function TaskImportWizard({ projectId, onImported }) {
+  const inRouter = useInRouterContext();
   const [state, setState] = useState(createInitialState);
   const [projectIdInput, setProjectIdInput] = useState('');
   const headingRef = useRef(null);
@@ -334,6 +336,25 @@ export default function TaskImportWizard({ projectId, onImported }) {
               <button type="button" className="primary" onClick={startOver}>
                 Import another file
               </button>
+              {inRouter ? (
+                <>
+                  <Link className="secondary" to={`/projects/${state.result.projectId}`}>
+                    Open project
+                  </Link>
+                  <Link className="secondary" to={`/projects/${state.result.projectId}/board`}>
+                    Open board
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <a className="secondary" href={`/projects/${state.result.projectId}`}>
+                    Open project
+                  </a>
+                  <a className="secondary" href={`/projects/${state.result.projectId}/board`}>
+                    Open board
+                  </a>
+                </>
+              )}
             </div>
           </div>
         )}

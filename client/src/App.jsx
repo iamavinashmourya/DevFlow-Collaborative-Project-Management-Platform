@@ -1,14 +1,21 @@
-import { Link, Route, Routes } from 'react-router-dom';
+import { useState } from 'react';
 import SavedViewsPage from './pages/SavedViewsPage.jsx';
+import { Link, Route, Routes } from 'react-router-dom';
 import TaskActivityPage from './features/activity/TaskActivityPage.jsx';
 import TaskImportPage from './features/task-import/TaskImportPage.jsx';
+import ApiDocsPage from './pages/ApiDocsPage.jsx';
+import ProjectsPage from './pages/ProjectsPage.jsx';
+import FeedbackPreview from './pages/FeedbackPreview.jsx';
+import AnalyticsDashboard from './pages/AnalyticsDashboard.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
-import ThemeToggle from './COMPONENTS/ThemeToggle.jsx';
+import ThemeToggle from './components/ThemeToggle.jsx';
 import ProjectBoardPage from './pages/ProjectBoardPage.jsx';
 import ProjectOverviewPage from './pages/ProjectOverviewPage.jsx';
 import OnboardingPage from './features/onboarding/OnboardingPage.jsx';
-import AuthPage from './features/onboarding/AuthPage.jsx';
+import LoginPage from './pages/LoginPage.jsx';
+import RegisterPage from './pages/RegisterPage.jsx';
 import { OrganizationPage, ProjectPage, InvitePage, InvitationAcceptPage } from './features/onboarding/WorkspacePages.jsx';
+import { clearAccessToken, getStoredToken } from './lib/api.js';
 
 const features = [
   {
@@ -81,6 +88,13 @@ function DashboardPreview() {
 }
 
 function Home() {
+  const [signedIn, setSignedIn] = useState(() => Boolean(getStoredToken()));
+
+  function handleSignOut() {
+    clearAccessToken();
+    setSignedIn(false);
+  }
+
   return (
     <main className="site-shell">
       <header className="site-header">
@@ -89,7 +103,23 @@ function Home() {
           <nav className="main-nav" aria-label="Main navigation">
             <a href="#features">Features</a>
             <a href="#workflow">How it works</a>
-            <Link to="/import">Import tasks</Link><Link to="/onboarding">Get started</Link><Link to="/register">Create account</Link><Link to="/login">Sign in</Link><a href="https://github.com/rajan9test/DevFlow-Collaborative-Project-Management-Platform">GitHub</a>
+            <Link to="/import">Import tasks</Link>
+            <Link to="/api-docs">API docs</Link>
+            <Link to="/feedback">Feedback UI</Link>
+            <Link to="/onboarding">Get started</Link>
+            <Link to="/projects">Projects</Link>
+            {signedIn ? (
+              <>
+                <Link to="/organizations/new">Workspaces</Link>
+                <button type="button" className="nav-signout" onClick={handleSignOut}>Sign out</button>
+              </>
+            ) : (
+              <>
+                <Link to="/register">Create account</Link>
+                <Link to="/login">Sign in</Link>
+              </>
+            )}
+            <a href="https://github.com/rajan9test/DevFlow-Collaborative-Project-Management-Platform">GitHub</a>
           </nav>
           <a className="header-cta" href="https://github.com/rajan9test/DevFlow-Collaborative-Project-Management-Platform/issues">Explore the project <span aria-hidden="true">↗</span></a>
         </div>
@@ -133,23 +163,28 @@ function Home() {
 }
 
 export default function App() {
-  return <Routes><Route path="/" element={<Home />} /><Route path="/organizations/:organizationId/saved-views/:scope" element={<SavedViewsPage />} /><Route path="*" element={<Home />} /></Routes>;
   return (
     <>
       <div className="global-theme-control"><ThemeToggle /></div>
       <Routes>
       <Route path="/" element={<ErrorBoundary><Home /></ErrorBoundary>} />
-      <Route path="/register" element={<ErrorBoundary><AuthPage mode="register" /></ErrorBoundary>} />
-      <Route path="/login" element={<ErrorBoundary><AuthPage mode="login" /></ErrorBoundary>} />
+      <Route path="/register" element={<ErrorBoundary><RegisterPage /></ErrorBoundary>} />
+      <Route path="/login" element={<ErrorBoundary><LoginPage /></ErrorBoundary>} />
       <Route path="/onboarding" element={<ErrorBoundary><OnboardingPage /></ErrorBoundary>} />
       <Route path="/organizations/new" element={<ErrorBoundary><OrganizationPage /></ErrorBoundary>} />
       <Route path="/projects/new" element={<ErrorBoundary><ProjectPage /></ErrorBoundary>} />
+      <Route path="/projects" element={<ErrorBoundary><ProjectsPage /></ErrorBoundary>} />
       <Route path="/team/invite" element={<ErrorBoundary><InvitePage /></ErrorBoundary>} />
       <Route path="/invitations/accept" element={<ErrorBoundary><InvitationAcceptPage /></ErrorBoundary>} />
       <Route path="/import" element={<ErrorBoundary><TaskImportPage /></ErrorBoundary>} />
       <Route path="/projects/:projectId/import" element={<ErrorBoundary><TaskImportPage /></ErrorBoundary>} />
       <Route path="/projects/:projectId" element={<ErrorBoundary><ProjectOverviewPage /></ErrorBoundary>} />
       <Route path="/projects/:projectId/board" element={<ErrorBoundary><ProjectBoardPage /></ErrorBoundary>} />
+      <Route path="/projects/:projectId/tasks/:taskId/activity" element={<ErrorBoundary><TaskActivityPage /></ErrorBoundary>} />
+      <Route path="/api-docs" element={<ErrorBoundary><ApiDocsPage /></ErrorBoundary>} />
+      <Route path="/feedback" element={<ErrorBoundary><FeedbackPreview /></ErrorBoundary>} />
+      <Route path="/analytics" element={<ErrorBoundary><AnalyticsDashboard /></ErrorBoundary>} />
+      <Route path="/organizations/:organizationId/saved-views/:scope" element={<ErrorBoundary><SavedViewsPage /></ErrorBoundary>} />
       <Route path="*" element={<ErrorBoundary><Home /></ErrorBoundary>} />
     </Routes>
     </>

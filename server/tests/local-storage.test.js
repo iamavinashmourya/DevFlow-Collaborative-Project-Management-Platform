@@ -27,6 +27,12 @@ test('local storage rejects traversal and symlink escapes',async()=>{
     assert.throws(()=>storage.resolveSafePath('../outside.txt'),e=>e.statusCode===400);
     await fs.symlink(outside,path.join(root,'task-id'),'dir');
     await assert.rejects(()=>storage.save({key:'task-id/escape.txt',buffer:Buffer.from('x')}),e=>e.statusCode===403);
+    await fs.rm(path.join(root,'task-id'),{recursive:true,force:true});
+    await fs.mkdir(path.join(root,'task-id'));
+    await fs.writeFile(path.join(root,'task-id','real.txt'),'inside');
+    await fs.symlink(path.join(root,'task-id','real.txt'),path.join(root,'task-id','linked.txt'));
+    await assert.rejects(()=>storage.getBuffer('task-id/linked.txt'),e=>e.statusCode===403);
+    await assert.rejects(()=>storage.delete('task-id/linked.txt'),e=>e.statusCode===403);
   }finally{
     await fs.rm(root,{recursive:true,force:true});
     await fs.rm(outside,{recursive:true,force:true});

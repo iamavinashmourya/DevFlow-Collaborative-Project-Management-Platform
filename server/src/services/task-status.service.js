@@ -84,9 +84,24 @@ export async function changeTaskStatus({ taskId, projectId, status, userId, db =
       );
     }
 
-    return tx.task.update({
+    const updatedTask = await tx.task.update({
       where: { id: taskId },
       data: { status },
     });
+
+    if (tx.auditLog?.create) {
+      await tx.auditLog.create({
+        data: {
+          organizationId: task.project.organizationId,
+          actorId: userId,
+          action: 'STATUS_CHANGED',
+          entityType: 'TASK',
+          entityId: taskId,
+          metadata: { fromStatus: task.status, toStatus: status },
+        },
+      });
+    }
+
+    return updatedTask;
   });
 }

@@ -11,7 +11,7 @@ export default function ProjectOverviewPage() {
   return (
     <AppLayout projectId={projectId} workspaceName={state.project?.organization.name}>
       {state.status === 'success'
-        ? <ProjectOverview project={state.project} />
+        ? <ProjectOverview project={state.project} onRefresh={state.retry} />
         : <ProjectLoadState status={state.status} onRetry={state.retry} error={state.error} />}
     </AppLayout>
   );

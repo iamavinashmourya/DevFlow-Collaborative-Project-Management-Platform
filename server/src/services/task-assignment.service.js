@@ -55,6 +55,7 @@ export async function assignTask(
       throw httpError(403, 'You do not have access to this organization', 'TENANT_FORBIDDEN');
     }
 
+    let assigneeSummary = null;
     if (assigneeId !== null) {
       const assigneeMembership = await tx.membership.findUnique({
         where: {
@@ -63,7 +64,7 @@ export async function assignTask(
         select: {
           userId: true,
           organizationId: true,
-          user: { select: { isActive: true } },
+          user: { select: { name: true, isActive: true } },
         },
       });
 
@@ -74,6 +75,10 @@ export async function assignTask(
           'INVALID_ASSIGNEE',
         );
       }
+      assigneeSummary = {
+        name: assigneeMembership.user.name,
+        isActive: assigneeMembership.user.isActive,
+      };
     }
 
     const updated = await tx.task.update({
@@ -86,6 +91,19 @@ export async function assignTask(
         updatedAt: true,
       },
     });
+
+    if (tx.auditLog?.create && task.assigneeId !== assigneeId) {
+      await tx.auditLog.create({
+        data: {
+          organizationId,
+          actorId,
+          action: assigneeId === null ? 'TASK_UNASSIGNED' : 'TASK_ASSIGNED',
+          entityType: 'TASK',
+          entityId: task.id,
+          metadata: assigneeSummary ? { assignee: assigneeSummary } : null,
+        },
+      });
+    }
 
     return { ...updated, organizationId };
   });

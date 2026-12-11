@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App.jsx';
 
-vi.mock('./COMPONENTS/ThemeToggle.jsx', () => ({ default: () => null }));
+vi.mock('./components/ThemeToggle.jsx', () => ({ default: () => null }));
 
 const projectId = '11111111-1111-4111-8111-111111111111';
 const routerFuture = { v7_startTransition: true, v7_relativeSplatPath: true };
@@ -64,6 +64,41 @@ describe('application routes', () => {
 
     renderApp(path);
     expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
+  });
+
+  it('registers the task activity timeline route', async () => {
+    renderApp(`/projects/${projectId}/tasks/task-1/activity?demo=1`);
+    expect(await screen.findByRole('heading', { name: 'Task Activity' })).toBeInTheDocument();
+  });
+
+  it('registers the API documentation route and renders modules from the API', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({
+      success: true,
+      data: {
+        name: 'DevFlow API',
+        version: '1.0.0',
+        basePath: '/api',
+        modules: [
+          { name: 'Users', paths: ['/api/v1/users'], description: 'User lifecycle operations.' }
+        ],
+        conventions: { authentication: 'Protected routes require a Bearer JWT.' }
+      }
+    })));
+
+    renderApp('/api-docs');
+    expect(await screen.findByRole('heading', { name: /Explore the DevFlow API/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Users' })).toBeInTheDocument();
+    expect(screen.getByText('/api/v1/users')).toBeInTheDocument();
+  });
+
+  it('registers the isolated saved views preview without calling the provisional API', () => {
+    const request = vi.fn();
+    vi.stubGlobal('fetch', request);
+    renderApp('/organizations/demo/saved-views/tasks?status=IN_REVIEW');
+    expect(screen.getByRole('heading', { name: 'Saved views preview' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Status')).toHaveValue('IN_REVIEW');
+    expect(screen.getByRole('button', { name: 'Save current filters' })).toBeDisabled();
+    expect(request).not.toHaveBeenCalled();
   });
 
   it('keeps the existing homepage fallback for unknown routes', () => {

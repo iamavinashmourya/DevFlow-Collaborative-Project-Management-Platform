@@ -55,15 +55,18 @@ export function validateProductionConfig(rawEnv = process.env) {
 
   let clientOriginProtocol;
   if (validated) {
-    const parsedClientUrl = new URL(validated.clientUrl);
-    clientOriginProtocol = parsedClientUrl.protocol;
-    if (clientOriginProtocol !== 'https:') {
-      issues.push('- CLIENT_URL: must use https:// in production');
-    }
-    if (!isExactOrigin(validated.clientUrl, parsedClientUrl)) {
-      issues.push(
-        '- CLIENT_URL: must be an origin without a path, query, fragment, credentials, or trailing slash (e.g. https://app.example.com)'
-      );
+    const clientOrigins = validated.clientUrl.split(',').map((origin) => origin.trim());
+    for (const origin of clientOrigins) {
+      const parsedClientUrl = new URL(origin);
+      clientOriginProtocol ??= parsedClientUrl.protocol;
+      if (parsedClientUrl.protocol !== 'https:') {
+        issues.push('- CLIENT_URL: must use https:// in production');
+      }
+      if (!isExactOrigin(origin, parsedClientUrl)) {
+        issues.push(
+          '- CLIENT_URL: must be an origin without a path, query, fragment, credentials, or trailing slash (e.g. https://app.example.com)'
+        );
+      }
     }
   }
 

@@ -232,13 +232,40 @@ export function createOrganizationService(prisma = defaultPrisma) {
     }
   }
 
-  return { createForUser, getOrganization, updateOrganization, removeOrganizationMember };
+  async function listMembers({ organizationId, userId }) {
+    const actorMembership = await prisma.membership.findUnique({
+      where: { userId_organizationId: { userId, organizationId } },
+      select: { id: true },
+    });
+    if (!actorMembership) {
+      throw httpError(403, 'You are not a member of this organization', 'FORBIDDEN');
+    }
+
+    const memberships = await prisma.membership.findMany({
+      where: { organizationId, user: { isActive: true } },
+      orderBy: { user: { name: 'asc' } },
+      select: {
+        role: true,
+        user: { select: { id: true, name: true, email: true } },
+      },
+    });
+
+    return memberships.map(({ role, user }) => ({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role,
+    }));
+  }
+
+  return { createForUser, getOrganization, updateOrganization, removeOrganizationMember, listMembers };
 }
 
 const service = createOrganizationService();
 export const createOrganizationForUser = (userId, name) => service.createForUser(userId, name);
 export const getOrganization = (input) => service.getOrganization(input);
 export const updateOrganization = (input) => service.updateOrganization(input);
+export const listOrganizationMembers = (input) => service.listMembers(input);
 
 export async function listOrganizationsForUser(userId, { page, limit, skip, take }) {
   const where = { userId };
