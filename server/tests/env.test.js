@@ -3,14 +3,16 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import dotenv from 'dotenv';
-import { validateEnv } from '../src/config/env.schema.js';
+import { getRetentionConfig, validateEnv } from '../src/config/env.schema.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const VALID_SECRET = '9f8e7d6c5b4a39281726354453627180abcdef1234567890';
-const VALID_DB_URL = 'postgresql://devflow:strong_db_pass_99@db.example.com:5432/devflow?schema=public';
-const LOCAL_DB_URL = 'postgresql://devflow:devflow_local_password@localhost:5432/devflow?schema=public';
+const VALID_DB_URL =
+  'postgresql://devflow:strong_db_pass_99@db.example.com:5432/devflow?schema=public';
+const LOCAL_DB_URL =
+  'postgresql://devflow:devflow_local_password@localhost:5432/devflow?schema=public';
 
 test('validateEnv applies safe local defaults when optional variables are omitted', () => {
   const result = validateEnv({
@@ -25,6 +27,13 @@ test('validateEnv applies safe local defaults when optional variables are omitte
     databaseUrl: LOCAL_DB_URL,
     jwtSecret: VALID_SECRET,
     jwtExpiresIn: '1d',
+    auditRetention: {
+      retentionDays: 90,
+      archiveRetentionDays: 365,
+      batchSize: 100,
+      maxBatchesPerRun: 100,
+      dryRun: false,
+    },
   });
 });
 
@@ -45,6 +54,13 @@ test('validateEnv accepts explicit valid configuration values and boundary ports
     databaseUrl: VALID_DB_URL,
     jwtSecret: VALID_SECRET,
     jwtExpiresIn: '12h',
+    auditRetention: {
+      retentionDays: 90,
+      archiveRetentionDays: 365,
+      batchSize: 100,
+      maxBatchesPerRun: 100,
+      dryRun: false,
+    },
   });
 
   const testEnvResult = validateEnv({
@@ -64,6 +80,36 @@ test('validateEnv accepts explicit valid configuration values and boundary ports
     JWT_SECRET: VALID_SECRET,
   });
   assert.equal(maxPortResult.port, 65535);
+});
+
+test('validateEnv supports comma-separated CLIENT_URL origins and rejects malformed entries', () => {
+  const devMultiOrigin = validateEnv({
+    CLIENT_URL: 'http://localhost:5173, http://localhost:5174',
+    DATABASE_URL: LOCAL_DB_URL,
+    JWT_SECRET: VALID_SECRET,
+  });
+  assert.equal(devMultiOrigin.clientUrl, 'http://localhost:5173, http://localhost:5174');
+
+  assert.throws(
+    () =>
+      validateEnv({
+        CLIENT_URL: 'http://localhost:5173,',
+        DATABASE_URL: LOCAL_DB_URL,
+        JWT_SECRET: VALID_SECRET,
+      }),
+    /CLIENT_URL: must be a valid http:\/\/ or https:\/\/ URL/
+  );
+
+  assert.throws(
+    () =>
+      validateEnv({
+        NODE_ENV: 'production',
+        CLIENT_URL: 'https://app.devflow.example.com,http://localhost:5174',
+        DATABASE_URL: VALID_DB_URL,
+        JWT_SECRET: VALID_SECRET,
+      }),
+    /CLIENT_URL: must not point to localhost or a loopback address in production/
+  );
 });
 
 test('validateEnv fails fast when required variables are missing or whitespace-only', () => {
@@ -198,7 +244,12 @@ test('validateEnv enforces stricter requirements in production', () => {
     /CLIENT_URL: is required in production/
   );
 
-  for (const loopbackUrl of ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://[::1]:5173', 'http://0.0.0.0:5173']) {
+  for (const loopbackUrl of [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://[::1]:5173',
+    'http://0.0.0.0:5173',
+  ]) {
     assert.throws(
       () =>
         validateEnv({
@@ -261,7 +312,7 @@ test('server env.js and server.js fail fast on startup without printing secrets'
   for (const targetPath of [envModulePath, serverModulePath]) {
     const child = spawnSync(
       process.execPath,
-      ['--input-type=module', '-e', `import ${JSON.stringify(targetPath)};`],
+      ['--input-type=module', '-e', `import ${JSON.stringify(pathToFileURL(targetPath).href)};`],
       {
         env: {
           PATH: process.env.PATH,
@@ -278,4 +329,51 @@ test('server env.js and server.js fail fast on startup without printing secrets'
     assert.equal(child.stderr.includes(sensitiveJwt), false);
     assert.equal(child.stderr.includes('devflow_local_password'), false);
   }
+});
+
+test('getRetentionConfig and validateEnv support configurable retention bounds and defaults', () => {
+  assert.deepEqual(getRetentionConfig({}), {
+    retentionDays: 90,
+    archiveRetentionDays: 365,
+    batchSize: 100,
+    maxBatchesPerRun: 100,
+    dryRun: false,
+  });
+
+  const custom = validateEnv({
+    DATABASE_URL: LOCAL_DB_URL,
+    JWT_SECRET: VALID_SECRET,
+    AUDIT_RETENTION_DAYS: '30',
+    AUDIT_ARCHIVE_RETENTION_DAYS: '180',
+    AUDIT_RETENTION_BATCH_SIZE: '250',
+    AUDIT_RETENTION_MAX_BATCHES_PER_RUN: '50',
+    AUDIT_RETENTION_DRY_RUN: ' TRUE ',
+  });
+
+  assert.deepEqual(custom.auditRetention, {
+    retentionDays: 30,
+    archiveRetentionDays: 180,
+    batchSize: 250,
+    maxBatchesPerRun: 50,
+    dryRun: true,
+  });
+
+  assert.throws(
+    () =>
+      getRetentionConfig({
+        AUDIT_RETENTION_DAYS: '0',
+        AUDIT_ARCHIVE_RETENTION_DAYS: '36501',
+        AUDIT_RETENTION_BATCH_SIZE: '1001',
+        AUDIT_RETENTION_MAX_BATCHES_PER_RUN: '0',
+        AUDIT_RETENTION_DRY_RUN: 'yes',
+      }),
+    (err) => {
+      assert.match(err.message, /AUDIT_RETENTION_DAYS:/);
+      assert.match(err.message, /AUDIT_ARCHIVE_RETENTION_DAYS:/);
+      assert.match(err.message, /AUDIT_RETENTION_BATCH_SIZE:/);
+      assert.match(err.message, /AUDIT_RETENTION_MAX_BATCHES_PER_RUN:/);
+      assert.match(err.message, /AUDIT_RETENTION_DRY_RUN:/);
+      return true;
+    }
+  );
 });

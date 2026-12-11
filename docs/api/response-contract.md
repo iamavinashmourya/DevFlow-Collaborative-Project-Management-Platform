@@ -22,6 +22,7 @@ All API endpoints use a consistent JSON envelope.
 {
   "success": false,
   "message": "Validation failed",
+  "code": "VALIDATION_ERROR",
   "requestId": "trace-id",
   "errors": [
     { "field": "email", "message": "Invalid email" }
@@ -30,6 +31,7 @@ All API endpoints use a consistent JSON envelope.
 ```
 
 - HTTP status is 4xx or 5xx.
+- `code` is optional and used when an endpoint or middleware exposes a machine-readable error code (for example, `UNAUTHENTICATED`).
 - `requestId` is included when request correlation middleware has assigned one.
 - `errors` is optional and reserved for safe validation details.
 - Development-only stack traces may be included by the central error handler. Production 5xx
@@ -38,7 +40,7 @@ All API endpoints use a consistent JSON envelope.
 ## Server helpers
 
 Use `sendSuccess(res, { statusCode, message, data })` for successful controller responses and
-`sendError(res, { statusCode, message, requestId, errors })` for errors that are returned directly.
+`sendError(res, { statusCode, message, code, requestId, errors })` for errors that are returned directly.
 For unexpected failures, call `next(error)`; the central error handler logs sanitized metadata and
 uses `sendError` to produce the response.
 

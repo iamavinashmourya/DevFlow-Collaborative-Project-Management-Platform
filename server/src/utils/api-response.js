@@ -27,12 +27,16 @@ export function sendSuccess(res, {
 export function sendError(res, {
   message = 'Something went wrong',
   statusCode = 500,
+  code,
   requestId,
   errors,
+  details,
   stack,
 } = {}) {
   const payload = { success: false, message };
+  if (typeof code === 'string' && code.length > 0) payload.code = code;
   if (typeof requestId === 'string' && requestId.length > 0) payload.requestId = requestId;
+  if (details !== undefined) payload.details = details;
   if (Array.isArray(errors) && errors.length > 0) payload.errors = errors;
   if (typeof stack === 'string' && stack.length > 0) payload.stack = stack;
   return res.status(normalizeStatusCode(statusCode, 500, 400, 599)).json(payload);

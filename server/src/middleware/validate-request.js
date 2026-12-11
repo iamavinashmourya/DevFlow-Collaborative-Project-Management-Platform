@@ -1,3 +1,4 @@
+import { sendError } from '../utils/api-response.js';
 
 const REQUEST_PARTS = ['body', 'params', 'query'];
 
@@ -27,9 +28,10 @@ export function validateRequest(schemas = {}) {
     }
 
     if (errors.length > 0) {
-      return res.status(400).json({
-        success: false,
+      return sendError(res, {
+        statusCode: 400,
         message: 'Validation failed',
+        requestId: req?.id || res?.locals?.requestId || null,
         errors
       });
     }

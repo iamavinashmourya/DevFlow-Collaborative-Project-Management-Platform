@@ -1,5 +1,7 @@
+import { randomBytes } from 'node:crypto';
 import { prisma as defaultPrisma } from '../config/database.js';
 import { DEFAULT_SAFE_SETTINGS, SAFE_SETTING_KEYS } from '../schemas/organization.schema.js';
+import { createPaginatedResult } from '../utils/pagination.js';
 
 const UPDATE_ROLES = new Set(['OWNER', 'ADMIN']);
 
@@ -50,6 +52,16 @@ function tenantSelect(userId) {
 }
 
 export function createOrganizationService(prisma = defaultPrisma) {
+  async function createForUser(userId, rawName) {
+    const name = rawName.trim();
+    const base = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'workspace';
+    const slug = `${base}-${randomBytes(4).toString('hex')}`;
+    return prisma.$transaction(async (tx) => {
+      const organization = await tx.organization.create({ data: { name, slug }, select: { id: true, name: true, slug: true } });
+      await tx.membership.create({ data: { userId, organizationId: organization.id, role: 'OWNER' } });
+      return { ...organization, role: 'OWNER' };
+    });
+  }
   async function getOrganization({ organizationId, userId }) {
     const organization = await prisma.organization.findFirst({
       where: {
@@ -154,9 +166,131 @@ export function createOrganizationService(prisma = defaultPrisma) {
     });
   }
 
-  return { getOrganization, updateOrganization };
+
+  async function removeOrganizationMember({ organizationId, targetUserId, actorUserId }) {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        // Lock authorization to current database membership, never token claims.
+        const actorMembership = await tx.membership.findUnique({
+          where: { userId_organizationId: { userId: actorUserId, organizationId } },
+          select: { userId: true, organizationId: true, role: true },
+        });
+        if (!actorMembership) {
+          throw httpError(403, 'You are not a member of this organization', 'FORBIDDEN');
+        }
+
+        const actorRole = String(actorMembership.role || '').trim().toUpperCase();
+        if (!['OWNER', 'ADMIN'].includes(actorRole)) {
+          throw httpError(403, 'Only organization owners and admins can remove members', 'FORBIDDEN');
+        }
+
+        const targetMembership = await tx.membership.findUnique({
+          where: { userId_organizationId: { userId: targetUserId, organizationId } },
+          select: { id: true, userId: true, organizationId: true, role: true },
+        });
+        if (!targetMembership) {
+          throw httpError(404, 'Organization member not found', 'MEMBER_NOT_FOUND');
+        }
+
+        const targetRole = String(targetMembership.role || '').trim().toUpperCase();
+        if (targetRole === 'OWNER') {
+          if (actorRole !== 'OWNER') {
+            throw httpError(403, 'Only an organization owner can remove another owner', 'FORBIDDEN');
+          }
+          const ownerCount = await tx.membership.count({
+            where: { organizationId, role: 'OWNER' },
+          });
+          if (ownerCount <= 1) {
+            throw httpError(409, 'The last organization owner cannot be removed', 'LAST_OWNER');
+          }
+        }
+
+        await tx.membership.delete({
+          where: { userId_organizationId: { userId: targetUserId, organizationId } },
+        });
+
+        // Keep the audit event atomic with the membership deletion.
+        await tx.auditLog.create({
+          data: {
+            organizationId,
+            actorId: actorUserId,
+            action: 'ORGANIZATION_MEMBER_REMOVED',
+            entityType: 'MEMBERSHIP',
+            entityId: targetMembership.id,
+            metadata: { removedUserId: targetUserId },
+          },
+        });
+
+        return { organizationId, userId: targetUserId };
+      }, { isolationLevel: 'Serializable' });
+    } catch (error) {
+      // A concurrent owner removal can invalidate the serializable snapshot.
+      if (error?.code === 'P2034') {
+        throw httpError(409, 'Organization membership changed concurrently; retry the request', 'TRANSACTION_CONFLICT');
+      }
+      throw error;
+    }
+  }
+
+  async function listMembers({ organizationId, userId }) {
+    const actorMembership = await prisma.membership.findUnique({
+      where: { userId_organizationId: { userId, organizationId } },
+      select: { id: true },
+    });
+    if (!actorMembership) {
+      throw httpError(403, 'You are not a member of this organization', 'FORBIDDEN');
+    }
+
+    const memberships = await prisma.membership.findMany({
+      where: { organizationId, user: { isActive: true } },
+      orderBy: { user: { name: 'asc' } },
+      select: {
+        role: true,
+        user: { select: { id: true, name: true, email: true } },
+      },
+    });
+
+    return memberships.map(({ role, user }) => ({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role,
+    }));
+  }
+
+  return { createForUser, getOrganization, updateOrganization, removeOrganizationMember, listMembers };
 }
 
 const service = createOrganizationService();
+export const createOrganizationForUser = (userId, name) => service.createForUser(userId, name);
 export const getOrganization = (input) => service.getOrganization(input);
 export const updateOrganization = (input) => service.updateOrganization(input);
+export const listOrganizationMembers = (input) => service.listMembers(input);
+
+export async function listOrganizationsForUser(userId, { page, limit, skip, take }) {
+  const where = { userId };
+  const total = await defaultPrisma.membership.count({ where });
+
+  // Beyond the last page, avoid sending a potentially oversized offset to Prisma.
+  const memberships =
+    skip < total
+      ? await defaultPrisma.membership.findMany({
+          where,
+          orderBy: { organizationId: 'asc' },
+          skip,
+          take,
+          select: {
+            role: true,
+            organization: { select: { id: true, name: true, slug: true } },
+          },
+        })
+      : [];
+
+  const organizations = memberships.map(({ organization, role }) => ({
+    ...organization,
+    role,
+  }));
+  return createPaginatedResult(organizations, { page, limit, total });
+}
+
+export const removeOrganizationMember = (input) => service.removeOrganizationMember(input);

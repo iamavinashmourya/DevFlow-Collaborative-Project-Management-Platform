@@ -65,6 +65,7 @@ test('sendError emits the standard error envelope with optional validation detai
   sendError(res, {
     statusCode: 400,
     message: 'Validation failed',
+    code: 'VALIDATION_ERROR',
     requestId: 'req-2',
     errors: [{ field: 'email', message: 'Invalid email' }],
   });
@@ -73,6 +74,7 @@ test('sendError emits the standard error envelope with optional validation detai
   assert.deepEqual(res.body, {
     success: false,
     message: 'Validation failed',
+    code: 'VALIDATION_ERROR',
     requestId: 'req-2',
     errors: [{ field: 'email', message: 'Invalid email' }],
   });
@@ -83,6 +85,7 @@ test('sendError normalizes invalid status codes and omits empty optional fields'
   sendError(res, {
     statusCode: 200,
     message: 'Something went wrong',
+    code: '',
     errors: [],
     stack: '',
   });

@@ -1,0 +1,117 @@
+.task-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(6, 9, 16, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.task-drawer {
+  width: min(680px, 100%);
+  height: 100%;
+  overflow-y: auto;
+  padding: 26px;
+  border-left: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.task-drawer-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.task-drawer-header h2 {
+  margin: 4px 0 0;
+  font-family: 'Manrope', sans-serif;
+  font-size: 22px;
+  line-height: 1.25;
+}
+
+.task-drawer-close {
+  cursor: pointer;
+}
+
+.task-drawer-description {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.task-drawer-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.task-drawer-controls label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.task-drawer-controls select {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.task-drawer-meta {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.task-drawer-meta strong {
+  color: var(--text);
+}
+
+.task-drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.task-delete-button {
+  color: #ffaaa9;
+  border-color: rgba(238, 103, 103, 0.35);
+  cursor: pointer;
+}
+
+.task-collaboration-panel {
+  display: grid;
+  gap: 18px;
+}
+
+@media (max-width: 640px) {
+  .task-drawer {
+    padding: 18px;
+  }
+  .task-drawer-controls {
+    grid-template-columns: 1fr;
+  }
+}

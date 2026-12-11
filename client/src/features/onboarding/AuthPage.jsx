@@ -1,0 +1,10 @@
+import {useState} from 'react';
+import {Link,useNavigate,useSearchParams} from 'react-router-dom';
+import {loginAccount,registerAccount,setAccessToken} from '../../lib/api.js';
+export default function AuthPage({mode}){
+ const registering=mode==='register',navigate=useNavigate(),[params]=useSearchParams();
+ const [name,setName]=useState(''),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const next=params.get('next'),destination=next?.startsWith('/')&&!next.startsWith('//')&&!next.includes('\\')?next:'/onboarding';
+ async function submit(e){e.preventDefault();setBusy(true);setError('');try{const session=registering?await registerAccount({name,email,password}):await loginAccount({email,password});setAccessToken(session.accessToken);navigate(destination,{replace:true});}catch(e){setError(e.message);}finally{setBusy(false);}}
+ return <main className="onboarding-shell"><nav className="onboarding-nav"><Link className="brand" to="/">◈ DevFlow</Link><Link to="/">Back home</Link></nav><section className="onboarding-content"><p className="eyebrow">YOUR WORKSPACE STARTS HERE</p><h1>{registering?'Create your account':'Welcome back'}</h1><form className="product-form" onSubmit={submit}>{registering&&<label>Name<input required minLength="2" maxLength="100" autoComplete="name" value={name} onChange={e=>setName(e.target.value)}/></label>}<label>Email<input required type="email" maxLength="254" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)}/></label><label>Password<input required type="password" minLength={registering?12:1} maxLength="72" autoComplete={registering?'new-password':'current-password'} value={password} onChange={e=>setPassword(e.target.value)}/></label>{error&&<p className="form-error" role="alert">{error}</p>}<button className="primary button" disabled={busy}>{busy?'Please wait…':registering?'Create account':'Sign in'}</button></form><p>{registering?'Already have an account?':'New to DevFlow?'} <Link to={registering?'/login':'/register'}>{registering?'Sign in':'Create an account'}</Link></p></section></main>;
+}

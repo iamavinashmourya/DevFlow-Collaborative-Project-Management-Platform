@@ -1,0 +1,73 @@
+/*
+ * Shared UI primitives: fields, buttons, alerts. Classes are prefixed `ui-` so they never
+ * clash with page styles (.button, .field, .alert elsewhere). Colors follow the global
+ * theme (data-theme on <html>) and meet WCAG AA in both the dark and light themes.
+ */
+:root{
+  --ui-text:#f1f5f9;--ui-label:#dbe4f3;--ui-muted:#aab6ca;--ui-hint:#9fb0c8;--ui-placeholder:#7c8aa3;
+  --ui-surface:#111a2d;--ui-surface-border:#263650;--ui-shadow:0 24px 60px -24px rgba(0,0,0,.6);
+  --ui-input-bg:#0d1527;--ui-input-border:#3a4a68;--ui-input-border-hover:#52648a;
+  --ui-accent:#7397ff;--ui-accent-hover:#8bafff;--ui-accent-text:#091126;--ui-link:#a9c0ff;
+  --ui-focus:#67e8f9;--ui-focus-glow:rgba(139,175,255,.35);--ui-toggle-hover:#1a2640;
+  --ui-secondary-text:#dbe5ff;--ui-secondary-border:rgba(219,229,255,.35);--ui-secondary-hover:rgba(219,229,255,.08);
+  --ui-danger:#fca5a5;--ui-danger-border:#f87171;--ui-danger-glow:rgba(248,113,113,.35);--ui-success:#86efac;
+  --ui-error-bg:#2a1218;--ui-error-border:#7f2a37;--ui-error-text:#fecaca;--ui-error-icon:#f87171;--ui-error-icon-text:#2a1218;
+  --ui-success-bg:#0f2a1f;--ui-success-border:#1f6b47;--ui-success-text:#bbf7d0;--ui-success-icon:#4ade80;--ui-success-icon-text:#0f2a1f;
+  --ui-info-bg:#111f3a;--ui-info-border:#2c4475;--ui-info-text:#dbeafe;--ui-info-icon:#8bafff;--ui-info-icon-text:#111f3a;
+}
+:root[data-theme="light"]{
+  --ui-text:#111827;--ui-label:#1f2937;--ui-muted:#475569;--ui-hint:#475569;--ui-placeholder:#64748b;
+  --ui-surface:#ffffff;--ui-surface-border:#dbe3ef;--ui-shadow:0 24px 60px -28px rgba(15,23,42,.25);
+  --ui-input-bg:#ffffff;--ui-input-border:#8391a7;--ui-input-border-hover:#64748b;
+  --ui-accent:#3867e8;--ui-accent-hover:#2f57c8;--ui-accent-text:#ffffff;--ui-link:#2f57c8;
+  --ui-focus:#0e7490;--ui-focus-glow:rgba(56,103,232,.25);--ui-toggle-hover:#eef2ff;
+  --ui-secondary-text:#1f2937;--ui-secondary-border:#cbd5e1;--ui-secondary-hover:rgba(15,23,42,.05);
+  --ui-danger:#b91c1c;--ui-danger-border:#dc2626;--ui-danger-glow:rgba(220,38,38,.25);--ui-success:#15803d;
+  --ui-error-bg:#fef2f2;--ui-error-border:#fecaca;--ui-error-text:#991b1b;--ui-error-icon:#dc2626;--ui-error-icon-text:#ffffff;
+  --ui-success-bg:#f0fdf4;--ui-success-border:#bbf7d0;--ui-success-text:#166534;--ui-success-icon:#16a34a;--ui-success-icon-text:#ffffff;
+  --ui-info-bg:#eff6ff;--ui-info-border:#bfdbfe;--ui-info-text:#1e3a8a;--ui-info-icon:#3867e8;--ui-info-icon-text:#ffffff;
+}
+
+.ui-visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+.ui-field{display:flex;flex-direction:column;gap:6px}
+.ui-field__label{font-size:14px;font-weight:600;color:var(--ui-label)}
+.ui-field__required{color:var(--ui-danger)}
+.ui-field__control{position:relative;display:flex}
+.ui-field__input{width:100%;min-height:46px;padding:11px 14px;border-radius:10px;border:1px solid var(--ui-input-border);background:var(--ui-input-bg);color:var(--ui-text);font:inherit;font-size:16px;transition:border-color .15s,box-shadow .15s}
+.ui-field__input::placeholder{color:var(--ui-placeholder)}
+.ui-field__input:hover{border-color:var(--ui-input-border-hover)}
+.ui-field__input:focus{outline:none;border-color:var(--ui-accent-hover);box-shadow:0 0 0 3px var(--ui-focus-glow)}
+.ui-field--invalid .ui-field__input{border-color:var(--ui-danger-border)}
+.ui-field--invalid .ui-field__input:focus{box-shadow:0 0 0 3px var(--ui-danger-glow)}
+.ui-field__control .ui-field__input:not(:only-child){padding-right:72px}
+.ui-field__toggle{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:34px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:var(--ui-link);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.ui-field__toggle:hover{background:var(--ui-toggle-hover)}
+.ui-field__toggle:focus-visible{outline:2px solid var(--ui-accent-hover);outline-offset:1px}
+.ui-field__hint{font-size:13px;color:var(--ui-hint)}
+.ui-field__error{margin:0;font-size:13px;font-weight:600;color:var(--ui-danger)}
+
+.ui-button{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:0 18px;border-radius:10px;border:1px solid transparent;font:inherit;font-size:15px;font-weight:700;cursor:pointer;text-decoration:none;transition:background .15s,transform .05s}
+.ui-button:active{transform:translateY(1px)}
+.ui-button:focus-visible{outline:3px solid var(--ui-focus);outline-offset:3px}
+.ui-button--primary{background:var(--ui-accent);color:var(--ui-accent-text)}
+.ui-button--primary:hover{background:var(--ui-accent-hover)}
+.ui-button--secondary{background:transparent;color:var(--ui-secondary-text);border-color:var(--ui-secondary-border)}
+.ui-button--secondary:hover{background:var(--ui-secondary-hover)}
+.ui-button--block{width:100%}
+.ui-button[aria-disabled="true"]{cursor:progress;opacity:.8}
+.ui-spinner{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;opacity:.8;animation:ui-spin .7s linear infinite}
+@keyframes ui-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ui-spinner{animation-duration:2s}.ui-button,.ui-field__input{transition:none}}
+
+.ui-alert{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:10px;border:1px solid;font-size:14px;line-height:1.5}
+.ui-alert__icon{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font-size:13px;font-weight:800}
+.ui-alert__title{margin:0;font-weight:700}
+.ui-alert__body{color:inherit;opacity:.92}
+.ui-alert__body a{font-weight:700;text-decoration:underline}
+.ui-alert--error{background:var(--ui-error-bg);border-color:var(--ui-error-border);color:var(--ui-error-text)}
+.ui-alert--error .ui-alert__icon{background:var(--ui-error-icon);color:var(--ui-error-icon-text)}
+.ui-alert--success{background:var(--ui-success-bg);border-color:var(--ui-success-border);color:var(--ui-success-text)}
+.ui-alert--success .ui-alert__icon{background:var(--ui-success-icon);color:var(--ui-success-icon-text)}
+.ui-alert--info{background:var(--ui-info-bg);border-color:var(--ui-info-border);color:var(--ui-info-text)}
+.ui-alert--info .ui-alert__icon{background:var(--ui-info-icon);color:var(--ui-info-icon-text)}
